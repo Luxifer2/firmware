@@ -35,6 +35,9 @@ template <class T> class SX126xInterface : public RadioLibInterface
 
     bool resetAGC() override;
 
+    /** 125 kHz bins whatever the mesh bandwidth; RX is back on the mesh channel when it returns */
+    bool sweepRssi(float fromMHz, float stepMHz, uint8_t points, uint8_t samples, int16_t *dbm) override;
+
     void setTCXOVoltage(float voltage) { tcxoVoltage = voltage; }
     float getTCXOVoltage() const { return tcxoVoltage; }
 

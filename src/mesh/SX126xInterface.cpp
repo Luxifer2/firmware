@@ -385,6 +385,61 @@ template <typename T> int16_t SX126xInterface<T>::getCurrentRSSI()
     return (int16_t)round(rssi);
 }
 
+template <typename T>
+bool SX126xInterface<T>::sweepRssi(float fromMHz, float stepMHz, uint8_t points, uint8_t samples, int16_t *dbm)
+{
+    static constexpr uint32_t SETTLE_US = 2000; // after the RX command, before the RSSI is meaningful
+    static constexpr uint32_t SAMPLE_US = 500;
+    if (dbm == nullptr || points == 0 || samples == 0 || isSending() || isActivelyReceiving())
+        return false;
+
+    // A readout landing inside the sweep would find the chip on another frequency
+    RadioSequence seq(this);
+    int16_t err = trySetStandby(); // handles what is already pending first, and that can re-arm the interrupt
+    disableInterrupt();
+#ifdef MESHTASTIC_RX_READOUT_TASK
+    rearmState = REARM_NONE; // as in reconfigure(): the re-arm that follows is ours
+#endif
+    rxArmedContinuous = false;
+    if (err == RADIOLIB_ERR_NONE)
+        err = lora.setBandwidth(125.0);
+    for (uint8_t i = 0; err == RADIOLIB_ERR_NONE && i < points; i++) {
+        err = lora.setFrequency(fromMHz + stepMHz * i);
+        if (err == RADIOLIB_ERR_NONE)
+            err = startRxCommand();
+        if (err != RADIOLIB_ERR_NONE)
+            break;
+        delayMicroseconds(SETTLE_US);
+        float best = -200;
+        for (uint8_t s = 0; s < samples; s++) {
+            if (s > 0)
+                delayMicroseconds(SAMPLE_US);
+            const float rssi = lora.getRSSI(false);
+            if (rssi > best)
+                best = rssi;
+        }
+        dbm[i] = (int16_t)lroundf(best);
+        err = lora.standby();
+    }
+    const bool swept = err == RADIOLIB_ERR_NONE;
+    if (!swept)
+        LOG_WARN("SX126x RSSI sweep %s%d", radioLibErr, err);
+
+    // Back to the mesh channel and listening, the way reconfigure() does it
+    err = trySetStandby();
+    if (err == RADIOLIB_ERR_NONE)
+        err = programModemParams();
+    if (err != RADIOLIB_ERR_NONE) {
+        LOG_ERROR("SX126x rejected modem params after the sweep, full re-init");
+        if (!reinitChip() || programModemParams() != RADIOLIB_ERR_NONE) {
+            LOG_ERROR("SX126x unrecoverable after the sweep, radio down until reboot");
+            return false;
+        }
+    }
+    startReceive();
+    return swept;
+}
+
 template <typename T> void SX126xInterface<T>::setRadioIsr(void (*callback)())
 {
 #ifdef LORA_DIO1_SOFTWARE_POLL

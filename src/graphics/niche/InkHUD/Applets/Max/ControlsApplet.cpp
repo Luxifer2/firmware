@@ -4,7 +4,6 @@
 
 #include "./ControlsApplet.h"
 
-#include "./LockApplet.h"
 #include "./MaxTrack.h"
 #include "./MaxUi.h"
 #include "MeshService.h"
@@ -155,8 +154,8 @@ bool InkHUD::ControlsApplet::onTouchPoint(uint16_t x, uint16_t y, bool longPress
         rebootAtMsec = Time::timerEndsAtMillis(DEFAULT_REBOOT_SECONDS * 1000);
         return true;
 
-    case MaxUi::C_LOCK:
-        LockApplet::lock(inkhud);
+    case MaxUi::C_SPECTRUM:
+        inkhud->showApplet(MaxUi::A_SPECTRUM);
         return true;
 
     case MaxUi::C_TRACK:

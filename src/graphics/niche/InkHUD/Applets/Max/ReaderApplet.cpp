@@ -138,14 +138,14 @@ void InkHUD::ReaderApplet::header(const char *title, const char *subtitle, const
     const int w = width();
     MaxUi::hex(*this, 22, 22, 13, MaxUi::K);
     fillRect(19, 19, 7, 7, BLACK);
-    const int right = button ? w - 72 : w - 12;
+    const int right = button ? w - 94 : w - 12;
     setFont(fontMedium);
     txt(42, 16, fitWidth(parse(title), right - 42).c_str(), MaxUi::MEDIUM, MaxUi::LEFT, MaxUi::MIDDLE, MaxUi::K);
     txt(42, 32, subtitle, MaxUi::SMALL, MaxUi::LEFT, MaxUi::MIDDLE, MaxUi::K);
-    if (button) {
-        drawRect(w - 66, 8, 58, 28, BLACK);
-        drawRect(w - 65, 9, 56, 26, BLACK);
-        txt(w - 37, 22, button, MaxUi::SMALL, MaxUi::CENTER, MaxUi::MIDDLE, MaxUi::K);
+    if (button) { // left of the battery icon
+        drawRect(w - 88, 8, 58, 28, BLACK);
+        drawRect(w - 87, 9, 56, 26, BLACK);
+        txt(w - 59, 22, button, MaxUi::SMALL, MaxUi::CENTER, MaxUi::MIDDLE, MaxUi::K);
     }
     MaxUi::divider(*this, 8, width() - 8, 45, MaxUi::K);
 }
@@ -378,12 +378,13 @@ bool InkHUD::ReaderApplet::onTouchPoint(uint16_t x, uint16_t y, bool longPress)
 
     if (mode == READING) {
         if (y < 44) {
-            if (x >= w - 72) {
+            if (x >= w - 94 && x <= w - 24) {
                 mode = LIST;
                 filesLoaded = false;
                 requestUpdate(Drivers::EInk::UpdateTypes::FAST);
+                return true;
             }
-            return true;
+            return x < w - 24; // the battery corner still opens the menu
         }
         if (x < w / 3)
             previousPage();
@@ -392,7 +393,9 @@ bool InkHUD::ReaderApplet::onTouchPoint(uint16_t x, uint16_t y, bool longPress)
         return true;
     }
 
-    // List of files
+    // List of files; the title bar has no button here, so its top right corner still opens the menu
+    if (y < 44)
+        return x < w - 80;
     if (y >= h - 32) {
         const int pages = files.empty() ? 1 : (int)((files.size() + LIST_ROWS - 1) / LIST_ROWS);
         if (x < w / 2 && listPage > 0)

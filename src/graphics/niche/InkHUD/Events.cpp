@@ -396,8 +396,12 @@ void InkHUD::Events::onTouchTap(uint16_t x, uint16_t y, bool longPress)
     }
 
     // Menu icon in the top right corner (drawn by Applet::drawHeader): tap to open the menu.
+    // A full-screen page with its own button up there (radar, reader) gets the tap first.
     if (!longPress && y <= Applet::getHeaderHeight() + 6 && x >= inkhud->width() - 80) {
         noteInkHUDUserInteraction();
+        Applet *active = inkhud->getActiveApplet();
+        if (active != nullptr && active->onTouchPoint(x, y, false))
+            return;
         playChirp();
         inkhud->openMenu();
         return;

@@ -329,6 +329,10 @@ class RadioLibInterface : public RadioInterface, protected concurrency::Notified
      */
     virtual bool canSleep(bool deepSleep) override;
 
+    /** Instantaneous RSSI (dBm) at points frequencies from fromMHz in stepMHz steps, the strongest of samples reads
+     *  each, into dbm. The node hears nothing while it runs; false if the radio was busy or failed: dbm is not valid then. */
+    virtual bool sweepRssi(float, float, uint8_t, uint8_t, int16_t *) { return false; }
+
     /**
      * Start waiting to receive a message
      *

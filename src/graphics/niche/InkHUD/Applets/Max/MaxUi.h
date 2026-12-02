@@ -30,7 +30,8 @@ enum AppletIndex : uint8_t {
     A_CONTROLS = 10,
     A_RADAR = 11,
     A_ARCHIVE = 12,
-    A_READER = 13
+    A_READER = 13,
+    A_SPECTRUM = 14
 };
 
 enum Font : uint8_t { SMALL = 0, MEDIUM = 1, LARGE = 2 };
@@ -841,7 +842,7 @@ template <class G> void renderLock(G &g, int w, int h, const Info &in)
 // Controls screen: square tiles with quick switches
 // ------------------------------------------------------------------------------------------------
 
-enum Control : uint8_t { C_SCREEN_LIGHT, C_KEY_LIGHT, C_VIBRATION, C_GPS, C_BLUETOOTH, C_WIFI, C_TRACK, C_LOCK, C_COUNT };
+enum Control : uint8_t { C_SCREEN_LIGHT, C_KEY_LIGHT, C_VIBRATION, C_GPS, C_BLUETOOTH, C_WIFI, C_TRACK, C_SPECTRUM, C_COUNT };
 
 struct Controls {
     bool screenLight = false;
@@ -928,6 +929,15 @@ template <class G> void iconTrack(G &g, int cx, int cy, uint16_t c)
     g.fillTriangle(cx + 7, cy - 11, cx + 7, cy - 5, cx + 12, cy - 8, c);
 }
 
+// Spectrum (analyzer icon): bars of different heights on a baseline
+template <class G> void iconSpectrum(G &g, int cx, int cy, uint16_t c)
+{
+    static const int8_t bars[] = {4, 9, 6, 15, 8, 12, 5};
+    g.drawLine(cx - 12, cy + 9, cx + 12, cy + 9, c);
+    for (int i = 0; i < 7; i++)
+        g.fillRect(cx - 11 + i * 3 + (i > 3 ? 1 : 0), cy + 9 - bars[i], 2, bars[i], c);
+}
+
 template <class G> void renderControls(G &g, int w, int h, const Controls &cs)
 {
     g.fillRect(0, 0, w, h, W);
@@ -940,12 +950,12 @@ template <class G> void renderControls(G &g, int w, int h, const Controls &cs)
     iconMenu(g, w - 58, 17, 13, K);
     divider(g, 8, w - 8, 41, K);
 
-    static const char *names[C_COUNT] = {"SCHERMO", "TASTIERA", "VIBRA", "GPS", "BLUETOOTH", "WIFI", "TRACCIA", "BLOCCA"};
+    static const char *names[C_COUNT] = {"SCHERMO", "TASTIERA", "VIBRA", "GPS", "BLUETOOTH", "WIFI", "TRACCIA", "SPETTRO"};
     const bool on[C_COUNT] = {cs.screenLight, cs.keyLight, cs.vibration, cs.gps, cs.bluetooth, cs.wifi, cs.track, false};
 
     for (int i = 0; i < C_COUNT; i++) {
         const ControlRect r = controlRect(w, i);
-        const bool toggle = i < C_LOCK;
+        const bool toggle = i < C_SPECTRUM;
         const bool filled = toggle && on[i];
         const uint16_t fg = filled ? W : K;
         if (filled) {
@@ -969,19 +979,19 @@ template <class G> void renderControls(G &g, int w, int h, const Controls &cs)
             iconCrosshair(g, ix, iy, 9, fg);
             break;
         case C_BLUETOOTH:
-            g.txt(ix, iy, "BT", MEDIUM, CENTER, MIDDLE, fg);
+            g.txt(ix - 4, iy, "BT", MEDIUM, CENTER, MIDDLE, fg);
             break;
         case C_WIFI:
             iconWifi(g, ix, iy - 2, fg);
             break;
-        case C_LOCK:
-            iconPadlock(g, ix, iy + 2, 9, true, fg);
+        case C_SPECTRUM:
+            iconSpectrum(g, ix, iy, fg);
             break;
         case C_TRACK:
             iconTrack(g, ix, iy, fg);
             break;
         }
-        const int tx = r.x + 34;
+        const int tx = r.x + (i == C_BLUETOOTH ? 29 : 34); // "BLUETOOTH" is the widest name: clear the border
         if (cs.confirm == i) {
             g.txt(tx, r.y + 17, "RIAVVIA?", SMALL, LEFT, MIDDLE, fg);
             g.txt(tx, r.y + 35, "RITOCCA", SMALL, LEFT, MIDDLE, fg);
@@ -992,6 +1002,9 @@ template <class G> void renderControls(G &g, int w, int h, const Controls &cs)
         } else if (i == C_TRACK) {
             g.txt(tx, r.y + 17, names[i], SMALL, LEFT, MIDDLE, fg);
             g.txt(tx, r.y + 35, cs.trackText, SMALL, LEFT, MIDDLE, fg);
+        } else if (i == C_SPECTRUM) {
+            g.txt(tx, r.y + 17, names[i], SMALL, LEFT, MIDDLE, fg);
+            g.txt(tx, r.y + 35, "868 MHZ", SMALL, LEFT, MIDDLE, fg);
         } else {
             g.txt(tx, r.y + (toggle ? 17 : 26), names[i], SMALL, LEFT, MIDDLE, fg);
             if (toggle)
@@ -1097,10 +1110,10 @@ inline RadarGeom radarGeom(int w)
     return g;
 }
 
-// "SEGNA BASE" button in the title bar
+// "SEGNA BASE" button in the title bar, left of the battery icon
 inline bool radarBaseButtonAt(int w, int x, int y)
 {
-    return x >= w - 88 && x <= w - 6 && y >= 4 && y <= 40;
+    return x >= w - 108 && x <= w - 26 && y >= 4 && y <= 40;
 }
 
 inline bool radarAt(int w, int x, int y)
@@ -1129,15 +1142,15 @@ template <class G> void renderRadar(G &g, int w, int h, const Radar &rd)
     g.txt(42, 22, "RADAR", MEDIUM, LEFT, MIDDLE, K);
     // base button
     if (rd.baseConfirm) {
-        g.fillRoundRect(w - 84, 6, 74, 32, 4, K);
-        g.txt(w - 47, 16, "SPOSTO", SMALL, CENTER, MIDDLE, W);
-        g.txt(w - 47, 29, "QUI?", SMALL, CENTER, MIDDLE, W);
+        g.fillRoundRect(w - 104, 6, 74, 32, 4, K);
+        g.txt(w - 67, 16, "SPOSTO", SMALL, CENTER, MIDDLE, W);
+        g.txt(w - 67, 29, "QUI?", SMALL, CENTER, MIDDLE, W);
     } else {
-        g.drawRect(w - 84, 6, 74, 32, K);
-        g.drawRect(w - 83, 7, 72, 30, K);
-        iconFlag(g, w - 72, 22, K);
-        g.txt(w - 62, 16, rd.hasBase ? "SPOSTA" : "SEGNA", SMALL, LEFT, MIDDLE, K);
-        g.txt(w - 62, 29, "BASE", SMALL, LEFT, MIDDLE, K);
+        g.drawRect(w - 104, 6, 74, 32, K);
+        g.drawRect(w - 103, 7, 72, 30, K);
+        iconFlag(g, w - 92, 22, K);
+        g.txt(w - 82, 16, rd.hasBase ? "SPOSTA" : "SEGNA", SMALL, LEFT, MIDDLE, K);
+        g.txt(w - 82, 29, "BASE", SMALL, LEFT, MIDDLE, K);
     }
     divider(g, 8, w - 8, 41, K);
 
@@ -1525,6 +1538,189 @@ template <class G> void renderArchive(G &g, int w, int h, const Archive &a)
     else
         snprintf(line, sizeof(line), "MICROSD ASSENTE");
     g.txt(w / 2, h - 14, line, SMALL, CENTER, MIDDLE, K);
+}
+
+// ------------------------------------------------------------------------------------------------
+// Spectrum screen: RSSI across the 868 MHz band
+// ------------------------------------------------------------------------------------------------
+
+constexpr int SPECTRUM_BINS = 56;            // 125 kHz each
+constexpr float SPECTRUM_FROM_MHZ = 863.0625f; // centre of the first bin
+constexpr float SPECTRUM_STEP_MHZ = 0.125f;
+constexpr int SPECTRUM_TOP_DBM = -55, SPECTRUM_BOTTOM_DBM = -125;
+
+struct Spectrum {
+    int16_t cur[SPECTRUM_BINS] = {};
+    int16_t peak[SPECTRUM_BINS] = {};
+    bool hasData = false;
+    bool running = false;
+    bool radioReady = true;
+    float meshMHz = 0;
+    uint32_t sweeps = 0;
+    uint32_t sweepMs = 0;    // how long the last sweep kept the mesh deaf
+    uint32_t intervalS = 3;  // seconds between sweeps
+    uint32_t leftS = 0;      // seconds before the automatic pause
+};
+
+struct SpectrumPlot {
+    int x0, x1, y0, y1;
+};
+
+inline SpectrumPlot spectrumPlot(int w, int h)
+{
+    SpectrumPlot p;
+    p.x0 = 32;
+    p.x1 = w - 10;
+    p.y0 = 80;
+    p.y1 = h - 82;
+    return p;
+}
+
+// Start/pause button in the title bar, left of the battery icon (same place as the radar's)
+inline bool spectrumButtonAt(int w, int x, int y)
+{
+    return x >= w - 108 && x <= w - 26 && y >= 4 && y <= 40;
+}
+
+inline bool spectrumPlotAt(int w, int h, int x, int y)
+{
+    const SpectrumPlot p = spectrumPlot(w, h);
+    return x >= p.x0 - 20 && x <= p.x1 && y >= p.y0 && y <= p.y1 + 18;
+}
+
+inline int spectrumY(const SpectrumPlot &p, int dbm)
+{
+    if (dbm > SPECTRUM_TOP_DBM)
+        dbm = SPECTRUM_TOP_DBM;
+    if (dbm < SPECTRUM_BOTTOM_DBM)
+        dbm = SPECTRUM_BOTTOM_DBM;
+    return p.y1 - (dbm - SPECTRUM_BOTTOM_DBM) * (p.y1 - p.y0) / (SPECTRUM_TOP_DBM - SPECTRUM_BOTTOM_DBM);
+}
+
+inline int spectrumX(const SpectrumPlot &p, float mhz)
+{
+    const float span = SPECTRUM_BINS * SPECTRUM_STEP_MHZ;
+    const float from = SPECTRUM_FROM_MHZ - SPECTRUM_STEP_MHZ / 2;
+    return p.x0 + (int)lroundf((mhz - from) * (p.x1 - p.x0) / span);
+}
+
+// "868,525" with a decimal comma
+inline void formatMHz(float mhz, char *out, size_t len)
+{
+    const unsigned khz = mhz > 0 ? (unsigned)lroundf(mhz * 1000.0f) : 0;
+    snprintf(out, len, "%u,%03u", khz / 1000, khz % 1000);
+}
+
+template <class G> void renderSpectrum(G &g, int w, int h, const Spectrum &sp)
+{
+    g.fillRect(0, 0, w, h, W);
+    brackets(g, 2, 2, w - 4, h - 4, 10, K);
+
+    // title bar, same as the radar
+    hex(g, 22, 22, 13, K);
+    g.fillRect(19, 19, 7, 7, K);
+    g.txt(42, 16, "SPETTRO", MEDIUM, LEFT, MIDDLE, K);
+    g.txt(42, 32, "863-870 MHZ", SMALL, LEFT, MIDDLE, K);
+    if (sp.running) {
+        g.drawRect(w - 104, 6, 74, 32, K);
+        g.drawRect(w - 103, 7, 72, 30, K);
+        g.fillRect(w - 94, 15, 4, 14, K);
+        g.fillRect(w - 87, 15, 4, 14, K);
+        g.txt(w - 77, 22, "PAUSA", SMALL, LEFT, MIDDLE, K);
+    } else {
+        g.fillRoundRect(w - 104, 6, 74, 32, 4, K);
+        g.fillTriangle(w - 94, 14, w - 94, 30, w - 84, 22, W);
+        g.txt(w - 77, 22, "AVVIA", SMALL, LEFT, MIDDLE, W);
+    }
+    divider(g, 8, w - 8, 41, K);
+
+    const SpectrumPlot p = spectrumPlot(w, h);
+    char s[64], f[24];
+
+    // readings: strongest peak, noise floor (median of the last sweep), mesh channel
+    if (sp.hasData) {
+        int best = 0;
+        for (int i = 1; i < SPECTRUM_BINS; i++)
+            if (sp.peak[i] > sp.peak[best])
+                best = i;
+        formatMHz(SPECTRUM_FROM_MHZ + best * SPECTRUM_STEP_MHZ, f, sizeof(f));
+        snprintf(s, sizeof(s), "PICCO %s MHZ  %d DBM", f, sp.peak[best]);
+        g.txt(10, 52, s, SMALL, LEFT, MIDDLE, K);
+
+        int16_t sorted[SPECTRUM_BINS];
+        for (int i = 0; i < SPECTRUM_BINS; i++)
+            sorted[i] = sp.cur[i];
+        for (int i = 1; i < SPECTRUM_BINS; i++) // insertion sort: 56 values
+            for (int j = i; j > 0 && sorted[j - 1] > sorted[j]; j--) {
+                const int16_t t = sorted[j];
+                sorted[j] = sorted[j - 1];
+                sorted[j - 1] = t;
+            }
+        formatMHz(sp.meshMHz, f, sizeof(f));
+        snprintf(s, sizeof(s), "RUMORE %d DBM   MESH %s", sorted[SPECTRUM_BINS / 2], f);
+        g.txt(10, 66, s, SMALL, LEFT, MIDDLE, K);
+    } else {
+        g.txt(10, 52, sp.radioReady ? "NESSUNA MISURA ANCORA" : "RADIO NON PRONTA", SMALL, LEFT, MIDDLE, K);
+    }
+
+    // grid and scale
+    for (int dbm = -120; dbm <= SPECTRUM_TOP_DBM; dbm += 20) {
+        const int y = spectrumY(p, dbm);
+        for (int x = p.x0; x <= p.x1; x += 4)
+            g.drawPixel(x, y, K);
+        snprintf(s, sizeof(s), "%d", dbm);
+        g.txt(p.x0 - 3, y, s, SMALL, RIGHT, MIDDLE, K);
+    }
+    g.drawLine(p.x0 - 1, p.y0, p.x0 - 1, p.y1, K);
+    g.drawLine(p.x0 - 1, p.y1 + 1, p.x1, p.y1 + 1, K);
+
+    // mesh channel: dotted line and a marker under the axis
+    if (sp.meshMHz > 0) {
+        const int mx = spectrumX(p, sp.meshMHz);
+        if (mx >= p.x0 && mx <= p.x1) {
+            for (int y = p.y0; y < p.y1; y += 3)
+                g.drawPixel(mx, y, K);
+            g.fillTriangle(mx, p.y1 + 3, mx - 4, p.y1 + 8, mx + 4, p.y1 + 8, K);
+        }
+    }
+
+    // bars for the last sweep, a tick for the peak held
+    if (sp.hasData) {
+        for (int i = 0; i < SPECTRUM_BINS; i++) {
+            const int bx0 = p.x0 + i * (p.x1 - p.x0) / SPECTRUM_BINS;
+            const int bx1 = p.x0 + (i + 1) * (p.x1 - p.x0) / SPECTRUM_BINS - 1;
+            const int bw = bx1 - bx0 > 0 ? bx1 - bx0 : 1;
+            const int yc = spectrumY(p, sp.cur[i]);
+            if (yc < p.y1)
+                g.fillRect(bx0, yc, bw, p.y1 - yc + 1, K);
+            const int yp = spectrumY(p, sp.peak[i]);
+            if (yp < yc - 2)
+                g.fillRect(bx0, yp, bw, 2, K);
+        }
+    }
+
+    // frequency labels
+    for (int mhz = 863; mhz <= 869; mhz += 2) {
+        const int x = spectrumX(p, (float)mhz);
+        g.drawLine(x, p.y1 + 1, x, p.y1 + 4, K);
+        snprintf(s, sizeof(s), "%d", mhz);
+        g.txt(x, p.y1 + 16, s, SMALL, CENTER, MIDDLE, K);
+    }
+
+    // status: what the sweep costs the mesh, and when it pauses by itself
+    const int y = h - 44;
+    if (sp.running) {
+        snprintf(s, sizeof(s), "GIRO %lu   PAUSA TRA %lu:%02lu", (unsigned long)sp.sweeps, (unsigned long)(sp.leftS / 60),
+                 (unsigned long)(sp.leftS % 60));
+        g.txt(10, y, s, SMALL, LEFT, MIDDLE, K);
+    } else {
+        g.txt(10, y, sp.hasData ? "IN PAUSA: LA MESH SENTE TUTTO" : "IN PAUSA", SMALL, LEFT, MIDDLE, K);
+    }
+    if (sp.sweepMs > 0) {
+        snprintf(s, sizeof(s), "MESH SORDA %lu MS OGNI %lu S", (unsigned long)sp.sweepMs, (unsigned long)sp.intervalS);
+        g.txt(10, y + 14, s, SMALL, LEFT, MIDDLE, K);
+    }
+    g.txt(10, y + 28, "TOCCA IL GRAFICO: AZZERA I PICCHI", SMALL, LEFT, MIDDLE, K);
 }
 
 } // namespace MaxUi
